@@ -80,8 +80,22 @@ def main():
               == ["user", "assistant", "user"])
         check("transcript reader carries timestamps", messages[0]["at"] == "2026-09-21T10:00:00Z")
 
+        secret_context = {"open_items": [f"Review with {SECRET}"]}
+        pending = state / "handoff/pending/0199f3a1-7c2e-7a41-9b0d-3f9a1cbd2e42.md"
+        for mode in ("summary", "transcript"):
+            package = build(root, state, secret_context, masking_level="off",
+                            history_mode=mode, transcript=messages)
+            check(f"{mode} handoff enforces the secrets floor", package["masking_level"] == "secrets")
+            check(f"{mode} handoff masks the package", SECRET not in json.dumps(package))
+            check(f"{mode} handoff masks the initial prompt", SECRET not in pending.read_text())
+            if mode == "transcript":
+                export = Path(package["history"]["file"])
+                check("the secrets floor also masks the export", SECRET not in export.read_text())
+                export.unlink()
+
         # summary is the default and writes no transcript file.
         package = build(root, state, context)
+        check("the standard masking level is preserved", package["masking_level"] == "standard")
         check("default mode is summary", package["history"]["mode"] == "summary")
         check("summary mode has no file", package["history"]["file"] is None)
         check("summary mode counts nothing", package["history"]["messages"] == 0)

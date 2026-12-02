@@ -152,6 +152,9 @@ def build_package(source: dict, target_vendor: str, cwd: str | Path, state: str 
                   token: str, masking_level: str, context: dict, ledger: dict | None = None,
                   history_mode: str = "summary", transcript: list | None = None,
                   transcript_bytes: int | None = None) -> dict:
+    # Handoff always scans for credentials, including under gateway-less profiles.
+    if masking_level == "off":
+        masking_level = "secrets"
     cwd = Path(cwd)
     state = Path(state)
     git_state, files = _git_state(cwd)
