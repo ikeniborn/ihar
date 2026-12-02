@@ -9,11 +9,15 @@ ihar_cmd_switch() {
   local history="${IHAR_FLAG_HISTORY:-${IHAR_HANDOFF_HISTORY:-summary}}"
   [[ "$history" == summary || "$history" == transcript ]] \
     || ihar_die 2 "--history must be summary or transcript"
-  [[ -n "${IHAR_LAUNCH_ID:-}" ]] || ihar_die 2 "switch must run inside an ihar session"
+  local source_id="${IHAR_LAUNCH_ID:-}"
+  if [[ -z "$source_id" && "${IHAR_CONSOLE:-}" == 1 ]]; then
+    source_id="${IHAR_CONSOLE_LAUNCH_ID:-}"
+  fi
+  [[ -n "$source_id" ]] || ihar_die 2 "switch must run inside an ihar session"
   ihar_state_setup "$IHAR_PROJECT_ROOT" >/dev/null
   local source
-  source="$(ihar_python ihar.sessions.index show "$IHAR_STATE/sessions.jsonl" "$IHAR_LAUNCH_ID")" \
-    || ihar_die 2 "unknown source session '$IHAR_LAUNCH_ID'"
+  source="$(ihar_python ihar.sessions.index show "$IHAR_STATE/sessions.jsonl" "$source_id")" \
+    || ihar_die 2 "unknown source session '$source_id'"
   local source_vendor source_session source_profile target_id context payload summary=""
   read -r source_vendor source_session source_profile < <(
     printf '%s' "$source" | ihar_python -c 'import json,sys; r=json.load(sys.stdin); print(r["vendor"],r["vendor_session_id"],r["profile"])')
@@ -52,7 +56,7 @@ ihar_cmd_switch() {
     --cwd "$IHAR_PROJECT_ROOT" --state "$IHAR_STATE" --token "$target_id" \
     --masking-level "${IHAR_GATEWAY_MASKING_LEVEL:-off}" --history "$history" >/dev/null \
     || ihar_die 3 "cannot build and sanitise the handoff package"
-  ihar_python ihar.sessions.index handoff "$IHAR_STATE/sessions.jsonl" "$IHAR_LAUNCH_ID" \
+  ihar_python ihar.sessions.index handoff "$IHAR_STATE/sessions.jsonl" "$source_id" \
     "$target_id" "$IHAR_FLAG_TO" "$source_profile" "$(basename "$IHAR_PROJECT_ROOT")" "$IHAR_PROJECT_ROOT" \
     || ihar_die 3 "cannot link the handoff sessions"
   IHAR_HANDOFF_TARGET_ID="$target_id"

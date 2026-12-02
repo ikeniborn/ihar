@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Status | revision 25 (Claude vendor-owned `tui` setting beside `theme`) |
+| Status | revision 26 (handoff masking floor and console source identity) |
 | Date | 2026-09-25 |
 | Derived from | `docs/hld/unified-harness.md` revision 4 (§6.10 console, R9 and R10) |
 | Review | `docs/lld/ihar_lld_architecture_review.md` — 9 P0, 11 P1, 5 P2 findings; disposition in §21 |
@@ -828,7 +828,7 @@ Load the index and fold by `ihar_id`; call both adapters' `list_sessions`; join 
 1. **Deterministic core**: `adapter_<source>_export_context`; `git rev-parse --abbrev-ref HEAD`, `git rev-parse HEAD`, `git status --porcelain`, `git diff --shortstat HEAD`, `git diff --name-only HEAD` plus untracked files; the task-ledger topic and page slug when `.iwiki.toml` and a `dev-<topic>` branch name one; explicit `- [ ]` items from the source transcript.
 2. **Heuristic extraction is not deterministic and is labelled.** The prose lexicon that revision 2 used to find decisions (`decided`, `we will`, `chosen`, `agreed`, `instead of`) only works in English and silently returns almost nothing when `IHAR_CHAT_LANG=ru`. Its output goes to `decisions_heuristic`, marked advisory in the rendered Markdown; `decisions` carries only items the source structured explicitly. A language-independent summary is the distiller's job.
 3. **Optional summary** from the distiller; a timeout omits the field with a warning.
-4. **Sanitise** every string with `ihar.mask.engine` at the effective level. `masked: true` is set only after the pass. No engine and a level other than `off` is exit 3.
+4. **Sanitise** every string with `ihar.mask.engine` at the effective level, with a minimum of `secrets` for handoff. This floor also applies to the transcript export and leaves the gateway setting unchanged. Record the applied level in `masking_level`. Set `masked: true` only after a successful pass. A failure to sanitise the required package prevents launch with exit 3.
 5. **Size**, target 8 kB, measured after each step. Truncation order: `recent_messages` oldest first, then `summary`, then `decisions_heuristic`, then `decisions` beyond 20, then `open_items` beyond 30, then `files_touched` beyond 50 with `files_touched_truncated: true` and `git.files_changed` carrying the real count. Only `git` (a single shortstat line), `ledger` and the identity fields are never truncated, so the bound is reachable on any repository.
 6. **Transcript render**, in `transcript` mode only: `adapter_<source>_get_session` is normalised to `{role, text, at}` in order, rendered as Markdown with a header naming the source vendor, session and revision, masked by the same engine as step 4, and written atomically at mode 600. The budget is `IHAR_HANDOFF_TRANSCRIPT_BYTES` (default 262144 bytes, the measured figure of §8.4 rather than a round number), applied oldest-first with `history.truncated` and the real `history.messages` count recorded; a render or masking failure **degrades to `summary` mode with a named warning** rather than shipping an unmasked or partial file, and the switch continues, because handoff is a convenience layer while its sanitisation is not.
 7. **Write** both files atomically and the pending file for the target.
@@ -1067,7 +1067,7 @@ With `--migrate-store`, eligible legacy content is copied into that same store s
 | Vendor state inventory | §2.4 | `manifests/state.json` |
 | Session index record | §10.1 | `$IHAR_STATE/sessions.jsonl` |
 | Launch claim | §10.3 | `$IHAR_STATE/launches/*.json` |
-| Handoff package | §11.1 | `$IHAR_STATE/handoff/*` |
+| Handoff package | §§11.1–11.2. `masking_level` records the applied level, at least `secrets`. | `$IHAR_STATE/handoff/*` |
 | Handoff transcript export | §11.1, §11.2 | `$IHAR_STATE/handoff/<ihar_id>-transcript.md` |
 | Console daemon record | §13.2 | `$IHAR_STATE_ROOT/console/daemon.json` |
 | Console session record | §13.2 | `$IHAR_STATE_ROOT/console/s/<sid>.json` |

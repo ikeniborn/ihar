@@ -168,6 +168,11 @@ assert_exit "summary mode writes no transcript export" 1 \
 out="$(cd "$project" && IHAR_LAUNCH_ID=missing "$ROOT/ihar.sh" switch --to codex --history all 2>&1 || true)"
 assert_contains "an unknown history mode is refused" "$out" "--history must be summary or transcript"
 
+# The broker passes the source under the console launch variable.
+out="$(cd "$project" && IHAR_CONSOLE=1 IHAR_CONSOLE_LAUNCH_ID=missing \
+  "$ROOT/ihar.sh" switch --to claude 2>&1 || true)"
+assert_contains "console switch looks up the broker's source session" "$out" "unknown source session 'missing'"
+
 # transcript mode reads the source session through the adapter and points at the export.
 ihar_adapter() {
   if [[ "$2" == get_session ]]; then
